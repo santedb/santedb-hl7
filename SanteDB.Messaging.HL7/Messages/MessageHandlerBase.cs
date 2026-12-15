@@ -75,14 +75,37 @@ namespace SanteDB.Messaging.HL7.Messages
         /// The auditing building service injected nto the service
         /// </summary>
         protected readonly IAuditService _AuditService;
+        private readonly IPolicyEnforcementService m_pepService;
+        private readonly IPolicyDecisionService m_pdpService;
+        private readonly IApplicationIdentityProviderService m_appIdentityService;
+        private readonly ICertificateIdentityProvider m_certificateIdentityProvider;
+        private readonly ISessionTokenResolverService m_sessionTokenResolver;
+        private readonly ISessionIdentityProviderService m_sessionIdentityProvider;
+        private readonly IDeviceIdentityProviderService m_deviceIdentityProvider;
 
         /// <summary>
         /// DI constructor
         /// </summary>
-        public MessageHandlerBase(ILocalizationService localizationService, IAuditService auditService)
+        public MessageHandlerBase(ILocalizationService localizationService, 
+            IAuditService auditService, 
+            IPolicyEnforcementService pepService, 
+            IPolicyDecisionService pdpService,
+            ISessionTokenResolverService sessionTokenResolver,
+            ISessionIdentityProviderService sessionIdentityProvider,
+            ICertificateIdentityProvider certificateIdentityProvider = null,
+            IApplicationIdentityProviderService applicationIdentityProvider = null,
+            IDeviceIdentityProviderService deviceIdentityProvider = null
+        )
         {
             this.m_localizationService = localizationService;
             _AuditService = auditService;
+            this.m_pepService = pepService;
+            this.m_pdpService = pdpService;
+            this.m_appIdentityService = applicationIdentityProvider;
+            this.m_certificateIdentityProvider = certificateIdentityProvider;
+            this.m_sessionTokenResolver = sessionTokenResolver;
+            this.m_sessionIdentityProvider = sessionIdentityProvider;
+            this.m_deviceIdentityProvider = deviceIdentityProvider;
         }
 
         /// <summary>
@@ -155,13 +178,10 @@ namespace SanteDB.Messaging.HL7.Messages
             }
             if (msh.Security.Value?.StartsWith("sid://") == true) // Session identifier
             {
-                var sessiontokenresolver = ApplicationServiceContext.Current.GetService<ISessionTokenResolverService>();
-
                 var sessionidentifier = msh.Security.Value.Substring("sid://".Length);
+                var session = this.m_sessionTokenResolver.GetSessionFromBearerToken(sessionidentifier);
 
-                var session = sessiontokenresolver.GetSessionFromBearerToken(sessionidentifier);
-
-                principal = ApplicationServiceContext.Current.GetService<ISessionIdentityProviderService>().Authenticate(session) as IClaimsPrincipal;
+                principal = this.m_sessionIdentityProvider.Authenticate(session) as IClaimsPrincipal;
             }
             else if (e is AuthenticatedHl7MessageReceivedEventArgs auth && auth.AuthorizationToken != null)
             {
@@ -223,7 +243,7 @@ namespace SanteDB.Messaging.HL7.Messages
                         throw new InvalidOperationException("Unknown Security Method Configured");
                 }
 
-                IPrincipal certificatePrincipal = ApplicationServiceContext.Current.GetService<ICertificateIdentityProvider>()?.Authenticate(auth.AuthorizationToken);
+                IPrincipal certificatePrincipal = this.m_certificateIdentityProvider?.Authenticate(auth.AuthorizationToken);
 
                 if (certificatePrincipal == null)
                 {
@@ -235,7 +255,7 @@ namespace SanteDB.Messaging.HL7.Messages
                 }
                 else
                 {
-                    var applicationPrincipal = applicationSecret != null ? ApplicationServiceContext.Current.GetService<IApplicationIdentityProviderService>()?.Authenticate(applicationId, applicationSecret) : null;
+                    var applicationPrincipal = applicationSecret != null ? this.m_appIdentityService?.Authenticate(applicationId, applicationSecret) : null;
                     if (applicationPrincipal == null && this.m_configuration.RequireAuthenticatedApplication)
                     {
                         this.m_traceSource.TraceError("Server requires authenticated application");
@@ -296,8 +316,8 @@ namespace SanteDB.Messaging.HL7.Messages
                     applicationSecret = this.m_configuration.NoAuthenticationSecret;
                 }
 
-                IPrincipal devicePrincipal = ApplicationServiceContext.Current.GetService<IDeviceIdentityProviderService>().Authenticate(deviceId, deviceSecret, AuthenticationMethod.Local),
-                    applicationPrincipal = applicationSecret != null ? ApplicationServiceContext.Current.GetService<IApplicationIdentityProviderService>()?.Authenticate(applicationId, applicationSecret) : null;
+                IPrincipal devicePrincipal = this.m_deviceIdentityProvider?.Authenticate(deviceId, deviceSecret, AuthenticationMethod.Local),
+                    applicationPrincipal = applicationSecret != null ?  this.m_appIdentityService?.Authenticate(applicationId, applicationSecret) : null;
 
                 if (applicationPrincipal == null && this.m_configuration.RequireAuthenticatedApplication)
                 {
@@ -309,11 +329,12 @@ namespace SanteDB.Messaging.HL7.Messages
             }
             else
             {
-                principal = ApplicationServiceContext.Current.GetService<IApplicationIdentityProviderService>().Authenticate(msh.SendingApplication.NamespaceID.Value, this.m_configuration.NoAuthenticationSecret);
+                principal = this.m_appIdentityService.Authenticate(msh.SendingApplication.NamespaceID.Value, this.m_configuration.NoAuthenticationSecret);
             }
 
             // Clear authentication cache for principal (NB: we're doing this because we're not establishing a session)
-            ApplicationServiceContext.Current.GetService<IPolicyDecisionService>().ClearCache(principal);
+            this.m_pdpService.ClearCache(principal);
+            this.m_pepService.Demand(PermissionPolicyIdentifiers.AccessHl7v2Api, principal);
 
             // Pricipal
             if (principal != null)

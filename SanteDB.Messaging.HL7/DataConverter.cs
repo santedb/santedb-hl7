@@ -749,11 +749,12 @@ namespace SanteDB.Messaging.HL7
             var retVal = new EntityTelecomAddress();
             if (!String.IsNullOrEmpty(xtn.EmailAddress?.Value))
             {
-                retVal.IETFValue = $"mailto:{xtn.EmailAddress.Value}";
+                retVal.Value = xtn.EmailAddress.Value;
+                retVal.TypeConceptKey = TelecomAddressTypeKeys.Internet;
             }
             else if (xtn.AnyText.Value == null)
             {
-                var sb = new StringBuilder("tel:");
+                var sb = new StringBuilder();
 
                 try
                 {
@@ -786,19 +787,12 @@ namespace SanteDB.Messaging.HL7
                     // ignored
                 }
 
-                if (sb.ToString().EndsWith("tel:") || sb.ToString() == "tel:-")
-                {
-                    retVal.IETFValue = "tel:" + xtn.AnyText.Value;
-                }
-                else
-                {
-                    retVal.IETFValue = sb.ToString();
-                }
+                retVal.Value = sb.ToString();
             }
             else
             {
                 var match = re.Match(xtn.UnformattedTelephoneNumber.Value);
-                var sb = new StringBuilder("tel:");
+                var sb = new StringBuilder();
 
                 for (var i = 1; i < 5; i++)
                 {
@@ -813,7 +807,7 @@ namespace SanteDB.Messaging.HL7
                     sb.AppendFormat(";ext={0}", match.Groups[5].Value);
                 }
 
-                retVal.IETFValue = sb.ToString();
+                retVal.Value = sb.ToString();
             }
 
             // Use code conversion

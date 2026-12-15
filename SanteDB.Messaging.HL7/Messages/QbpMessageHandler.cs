@@ -59,9 +59,23 @@ namespace SanteDB.Messaging.HL7.Messages
         /// <summary>
         /// DI constructor
         /// </summary>
-        /// <param name="localizationService"></param>
-        /// <param name="auditService"></param>
-        public QbpMessageHandler(ILocalizationService localizationService, IAuditService auditService) : base(localizationService, auditService)
+        public QbpMessageHandler(ILocalizationService localizationService,
+            IAuditService auditService,
+            IPolicyEnforcementService pepService,
+            IPolicyDecisionService pdpService,
+            ISessionTokenResolverService sessionTokenResolver,
+            ISessionIdentityProviderService sessionIdentityProvider,
+            ICertificateIdentityProvider certificateIdentityProvider = null,
+            IApplicationIdentityProviderService applicationIdentityProvider = null,
+            IDeviceIdentityProviderService deviceIdentityProvider = null) : base(localizationService,
+                auditService,
+                pepService,
+                pdpService,
+                sessionTokenResolver,
+                sessionIdentityProvider,
+                certificateIdentityProvider,
+                applicationIdentityProvider,
+                deviceIdentityProvider)
         {
         }
 
