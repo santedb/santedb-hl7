@@ -58,7 +58,26 @@ namespace SanteDB.Messaging.HL7.Messages
         /// <summary>
         /// DI constructor
         /// </summary>
-        public AdtMessageHandler(ILocalizationService localizationService, IRecordMergingService<Patient> mergeService, IRepositoryService<Bundle> bundleService, IAuditService auditService) : base(localizationService, auditService)
+        public AdtMessageHandler(IRecordMergingService<Patient> mergeService, 
+            IRepositoryService<Bundle> bundleService,
+            ILocalizationService localizationService,
+            IAuditService auditService,
+            IPolicyEnforcementService pepService,
+            IPolicyDecisionService pdpService,
+            ISessionTokenResolverService sessionTokenResolver,
+            ISessionIdentityProviderService sessionIdentityProvider,
+            ICertificateIdentityProvider certificateIdentityProvider = null,
+            IApplicationIdentityProviderService applicationIdentityProvider = null,
+            IDeviceIdentityProviderService deviceIdentityProvider = null) : 
+            base(localizationService, 
+                auditService, 
+                pepService, 
+                pdpService, 
+                sessionTokenResolver, 
+                sessionIdentityProvider, 
+                certificateIdentityProvider, 
+                applicationIdentityProvider, 
+                deviceIdentityProvider)
         {
             this.m_mergeService = mergeService;
             this.m_bundleService = bundleService;
